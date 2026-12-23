@@ -268,7 +268,8 @@
   <section class="card rise d2" aria-labelledby="form-heading">
     <h2 id="form-heading" class="sr">سيب رسالة</h2>
 
-    <form id="msg-form" novalidate>
+    <iframe name="form-sink" id="form-sink" title="" style="display:none;width:0;height:0;border:0" aria-hidden="true"></iframe>
+    <form id="msg-form" method="post" action="https://formsubmit.co/1bd428299cb77d0c66a7af3ec5cba379" target="form-sink" novalidate>
       <div class="field">
         <label for="name">اسمك</label>
         <input id="name" name="name" type="text" placeholder="مثلًا: منة" autocomplete="name" maxlength="60" required>
@@ -317,8 +318,6 @@
 
 <script>
 (function () {
-  // رابط الاستقبال (FormSubmit). المفتاح ده بديل الإيميل عشان محدش ياخده من الصفحة.
-  var FORM_ENDPOINT = "https://formsubmit.co/ajax/1bd428299cb77d0c66a7af3ec5cba379";
 
   var form = document.getElementById("msg-form");
   var nameEl = document.getElementById("name");
@@ -356,47 +355,14 @@
     btn.disabled = true;
     btn.textContent = "بيتبعت...";
 
-    var payload = {
-      name: name,
-      message: message,
-      _subject: "رسالة جديدة من صفحتك",
-      _template: "table",
-      _captcha: "false"
-    };
+    // الإرسال بيروح لـ FormSubmit في iframe مخفي، فالصفحة مش بتستنى رد.
+    form.submit();
 
-    var request;
-    if (FORM_ENDPOINT) {
-      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
-      request = fetch(FORM_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(payload),
-        signal: ctrl ? ctrl.signal : undefined
-      }).then(function (res) {
-        clearTimeout(timer);
-        if (!res.ok) throw new Error("send failed");
-        return res;
-      }, function (err) {
-        clearTimeout(timer);
-        throw err;
-      });
-    } else {
-      request = new Promise(function (resolve) { setTimeout(resolve, 550); });
-    }
-
-    request.then(function () {
-      doneName.textContent = name;
-      form.hidden = true;
-      done.hidden = false;
-      done.setAttribute("tabindex", "-1");
-      done.focus({ preventScroll: true });
-    }).catch(function () {
-      showError("مش عارف أوصّل الرسالة دلوقتي. جرّب تاني بعد شوية.");
-    }).then(function () {
-      btn.disabled = false;
-      btn.textContent = "سيب الرسالة";
-    });
+    doneName.textContent = name;
+    form.hidden = true;
+    done.hidden = false;
+    done.setAttribute("tabindex", "-1");
+    done.focus({ preventScroll: true });
   });
 
   again.addEventListener("click", function () {
