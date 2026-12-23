@@ -398,6 +398,7 @@
       <div class="ring" id="wall"></div>
       <div class="centre" id="centre"></div>
       <p class="empty-note" id="wall-empty" hidden>لسه مفيش هدايا. خليك أول واحد.</p>
+      <p class="empty-note" id="wall-status">بنجيب الهدايا…</p>
     </div>
   </section>
 
@@ -437,6 +438,7 @@
   var centre = document.getElementById("centre");
   var wallEmpty = document.getElementById("wall-empty");
   var wallCount = document.getElementById("wall-count");
+  var wallStatus = document.getElementById("wall-status");
   var invite = document.getElementById("invite");
 
   var pick = {shape:"cube", pattern:"plain", color:"terracotta", ribbon:"satin"};
@@ -583,6 +585,7 @@
   }
 
   function giftCount(n){
+    if (n === 0) return "مفيش هدايا";
     if (n === 1) return "هدية واحدة";
     if (n === 2) return "هديتين";
     if (n <= 10) return ar(n) + " هدايا";
@@ -603,7 +606,6 @@
     var spacing = u * (narrow ? 2.5 : 2.7);
 
     centre.innerHTML = PLANT;
-    wallEmpty.hidden = gifts.length > 0;
 
     function setPlant(pw){
       centre.style.width = pw + "px";
@@ -692,8 +694,17 @@
   function escapeAttr(s){ return escapeHtml(s); }
 
   function renderWall(list){
-    gifts = (list || []).slice(0, 60);
-    wallCount.textContent = list && list.length ? giftCount(list.length) : "";
+    var ok = !!list;
+    if (ok) gifts = list.slice(0, 60);
+    if (ok) wallCount.textContent = giftCount(gifts.length);
+    else if (!wallCount.textContent) wallCount.textContent = "…";
+    wallEmpty.hidden = !(ok && gifts.length === 0);
+    if (!ok) {
+      wallStatus.textContent = "الهدايا مش راضية تيجي دلوقتي. بنحاول تاني…";
+      wallStatus.hidden = false;
+    } else {
+      wallStatus.hidden = true;
+    }
     layout();
   }
 
@@ -709,51 +720,75 @@
 
   var jsonpN = 0;
   function giftsUrl(){ return ENDPOINT + (ENDPOINT.indexOf("?") < 0 ? "?" : "&") + "v=" + Date.now(); }
-  function loadGiftsJsonp(cb){
+
+  function loadJsonp(cb){
     var name = "risalaCb" + (++jsonpN) + "_" + Date.now();
     var s = document.createElement("script");
-    var finished = false;
-    window[name] = function(data){
-      finished = true;
-      cb((data && data.gifts) || []);
-      cleanup();
-    };
+    var done = false;
+    window[name] = function(data){ if (done) return; done = true; cleanup(); cb(data && data.gifts ? data.gifts : null); };
     function cleanup(){
       try { delete window[name]; } catch(e) { window[name] = undefined; }
       if (s.parentNode) s.parentNode.removeChild(s);
     }
-    s.onerror = function(){ if (!finished) { finished = true; cleanup(); cb([]); } };
+    s.onerror = function(){ if (done) return; done = true; cleanup(); cb(null); };
     s.src = ENDPOINT + "?callback=" + name + "&v=" + Date.now();
     document.body.appendChild(s);
-    setTimeout(function(){ if (!finished) { finished = true; cleanup(); cb([]); } }, 10000);
+    setTimeout(function(){ if (done) return; done = true; cleanup(); cb(null); }, 15000);
   }
-  function loadGifts(cb){
+
+  function loadFetch(){
+    return new Promise(function(resolve){
+      var settled = false, to = null, ctl = null;
+      function finish(v){ if (settled) return; settled = true; clearTimeout(to); resolve(v); }
+      try { ctl = new AbortController(); } catch(e) {}
+      to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e) {} finish(null); }, 20000);
+      var opts = {cache:"no-store", credentials:"omit"};
+      if (ctl) opts.signal = ctl.signal;
+      fetch(giftsUrl(), opts)
+        .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+        .then(function(d){ finish(d && d.gifts ? d.gifts : null); })
+        .catch(function(){ finish(null); });
+    });
+  }
+
+  // cb(لستة الهدايا) لو القراءة نجحت، أو cb(null) لو فشلت فعلًا
+  function loadGifts(cb, attempt){
     if (DEMO) { cb(DEMO_GIFTS); return; }
-    var settled = false;
-    var guard = setTimeout(function(){ if (settled) return; settled = true; loadGiftsJsonp(cb); }, 6000);
-    fetch(giftsUrl(), {cache:"no-store", credentials:"omit"})
-      .then(function(r){ return r.json(); })
-      .then(function(d){ if (settled) return; settled = true; clearTimeout(guard); cb((d && d.gifts) || []); })
-      .catch(function(){ if (settled) return; settled = true; clearTimeout(guard); loadGiftsJsonp(cb); });
+    attempt = attempt || 1;
+    loadFetch().then(function(list){
+      if (list) { cb(list); return; }
+      if (attempt < 3) { setTimeout(function(){ loadGifts(cb, attempt + 1); }, 1200 * attempt); return; }
+      loadJsonp(function(list2){ cb(list2); });
+    });
   }
 
-  loadGifts(function(list){ lastSig = signature(list); renderWall(list); });
+  var lastSig = "", refreshTimer = null, retryTimer = null, REFRESH_MS = 35000;
 
-  // تحديث هادي: أي هدية جديدة تبان من غير ما الصفحة تتعمل لها ريلود
-  var lastSig = "", refreshTimer = null, REFRESH_MS = 35000;
   function signature(list){
     var out = "";
     for (var i = 0; i < list.length; i++) out += (list[i].id || "") + ",";
     return list.length + "|" + out;
   }
+  function scheduleRetry(ms){
+    if (retryTimer) return;
+    retryTimer = setTimeout(function(){ retryTimer = null; refreshWall(); }, ms);
+  }
+  function clearRetry(){ if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } }
+
   function refreshWall(){
     if (document.hidden) return;
     loadGifts(function(list){
       if (document.hidden) return;
-      var sig = signature(list);
-      if (sig === lastSig) return;
-      lastSig = sig;
-      renderWall(list);
+      if (list) {
+        clearRetry();
+        var sig = signature(list);
+        if (sig === lastSig) return;
+        lastSig = sig;
+        renderWall(list);
+      } else {
+        renderWall(null);        // فشلت القراءة: منقولش "مفيش هدايا"
+        scheduleRetry(8000);
+      }
     });
   }
   function startRefresh(){
@@ -766,6 +801,11 @@
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) stopRefresh();
     else { refreshWall(); startRefresh(); }
+  });
+
+  loadGifts(function(list){
+    if (list) { lastSig = signature(list); renderWall(list); }
+    else { renderWall(null); scheduleRetry(6000); }
   });
   startRefresh();
 
@@ -807,20 +847,20 @@
     btn.disabled = false;
     btn.textContent = "سيب الهدية";
 
-    var tries = 0;
+    var tries = 0, before = gifts.length;
     (function poll(){
       tries++;
       loadGifts(function(list){
-        var hit = false;
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].name === name && list[i].shape === pick.shape && list[i].color === pick.color) {
-            hit = true; myId = list[i].id;
-            try { localStorage.setItem(mineKey, myId); } catch (err) {}
-            break;
-          }
+        if (!list) { if (tries < 4 && !DEMO) setTimeout(poll, 2500); return; }
+        if (list.length > before || DEMO) {
+          myId = list[0] && list[0].id;
+          try { localStorage.setItem(mineKey, myId); } catch (err) {}
+          lastSig = signature(list);
+          renderWall(list);
+          return;
         }
         renderWall(list);
-        if (!hit && tries < 3 && !DEMO) setTimeout(poll, 2000);
+        if (tries < 4) setTimeout(poll, 2500);
       });
     })();
   });
