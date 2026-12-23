@@ -601,44 +601,70 @@
     var n = Math.min(gifts.length, 40);
     var u = Math.max(17, Math.min(29, W * 0.030));
     var spacing = u * (narrow ? 2.5 : 2.7);
-    var stepX = narrow ? 58 : 95;
-    var maxRx = W * 0.47;
 
     centre.innerHTML = PLANT;
     wallEmpty.hidden = gifts.length > 0;
 
-    if (!gifts.length) {
-      var eh = narrow ? 300 : 330;
-      scene.style.height = eh + "px";
-      var ep = narrow ? 140 : 190;
-      centre.style.width = ep + "px";
-      centre.firstChild.style.width = ep + "px";
+    function setPlant(pw){
+      centre.style.width = pw + "px";
+      centre.firstChild.style.width = pw + "px";
       centre.firstChild.style.height = "auto";
+    }
+
+    if (!gifts.length) {
+      scene.style.height = (narrow ? 300 : 330) + "px";
+      setPlant(narrow ? 140 : 190);
       ring.innerHTML = "";
       return;
     }
 
-    var baseRx = n <= 6 ? W * 0.17 : (n <= 12 ? W * 0.24 : W * 0.30);
+    ring.innerHTML = "";
+
+    function put(g, x, y, H){
+      var el = document.createElement("div");
+      el.className = "gift" + (g.id && g.id === myId ? " mine" : "");
+      el.style.left = (x/W*100).toFixed(2) + "%";
+      el.style.top = (y/H*100).toFixed(2) + "%";
+      el.innerHTML = isoGift(g.shape, g.color, g.pattern, g.ribbon, u);
+      ring.appendChild(el);
+    }
+
+    // شوية هدايا: قوس فوق النبات. كتير: دواير حواليه.
+    if (n <= 6) {
+      var rx = Math.min(W * (narrow ? 0.38 : 0.34), W * (narrow ? 0.115 : 0.10) * n);
+      var ry = rx * 0.55;
+      var H = Math.round(2 * (ry + u * 2.4) + 20);
+      scene.style.height = H + "px";
+      setPlant(narrow ? 132 : 200);
+      var cx = W/2, cy = H/2;
+      var a0 = -Math.PI * 0.86, a1 = -Math.PI * 0.14;
+      for (var i = 0; i < n; i++) {
+        var t = n === 1 ? 0.5 : i / (n - 1);
+        var ang = a0 + (a1 - a0) * t;
+        put(gifts[i], cx + rx * Math.cos(ang), cy + ry * Math.sin(ang), H);
+      }
+      return;
+    }
+
+    var stepX = narrow ? 58 : 95;
+    var maxRx = W * 0.47;
+    var baseRx = n <= 12 ? W * 0.24 : W * 0.30;
     var rings = [], placed = 0, k = 0;
     while (placed < n && k < 4) {
-      var rx = Math.min(baseRx + k * stepX, maxRx);
-      var ry = rx * 0.72;
-      var circ = 2 * Math.PI * Math.sqrt((rx*rx + ry*ry) / 2);
+      var rx2 = Math.min(baseRx + k * stepX, maxRx);
+      var ry2 = rx2 * 0.72;
+      var circ = 2 * Math.PI * Math.sqrt((rx2*rx2 + ry2*ry2) / 2);
       var cap = Math.max(4, Math.floor(circ / spacing));
-      rings.push({rx:rx, ry:ry, cap:cap});
+      rings.push({rx:rx2, ry:ry2, cap:cap});
       placed += cap; k++;
     }
 
     var boxRoom = u * 1.95 + (narrow ? 26 : 30);
-    var H = Math.round(2 * (rings[rings.length-1].ry + boxRoom) + 30);
-    scene.style.height = H + "px";
-    var pw = narrow ? 132 : 200;
-    centre.style.width = pw + "px";
-    centre.firstChild.style.width = pw + "px";
-    centre.firstChild.style.height = "auto";
+    var H2 = Math.round(2 * (rings[rings.length-1].ry + boxRoom) + 30);
+    scene.style.height = H2 + "px";
+    setPlant(narrow ? 132 : 200);
 
-    ring.innerHTML = "";
-    var cx = W/2, cy = H/2;
+    var cx2 = W/2, cy2 = H2/2;
 
     // توزيع متوازن على الدواير، والأحدث في أول دايرة من برّه
     var totalCap = rings.reduce(function(a, r){ return a + r.cap; }, 0);
@@ -650,17 +676,9 @@
     var idx = 0;
     for (var r = rings.length - 1; r >= 0; r--) {
       var take = Math.min(shares[r], n - idx);
-      for (var i = 0; i < take; i++) {
-        var ang = -Math.PI/2 + (2*Math.PI*i/take) + (rings.length - 1 - r) * 0.32;
-        var x = cx + rings[r].rx * Math.cos(ang);
-        var y = cy + rings[r].ry * Math.sin(ang);
-        var g = gifts[idx + i];
-        var el = document.createElement("div");
-        el.className = "gift" + (g.id && g.id === myId ? " mine" : "");
-        el.style.left = (x/W*100).toFixed(2) + "%";
-        el.style.top = (y/H*100).toFixed(2) + "%";
-        el.innerHTML = isoGift(g.shape, g.color, g.pattern, g.ribbon, u);
-        ring.appendChild(el);
+      for (var j = 0; j < take; j++) {
+        var ang2 = -Math.PI/2 + (2*Math.PI*j/take) + (rings.length - 1 - r) * 0.32;
+        put(gifts[idx + j], cx2 + rings[r].rx * Math.cos(ang2), cy2 + rings[r].ry * Math.sin(ang2), H2);
       }
       idx += take;
     }
@@ -690,8 +708,8 @@
   ];
 
   var jsonpN = 0;
-  function loadGifts(cb){
-    if (DEMO) { cb(DEMO_GIFTS); return; }
+  function giftsUrl(){ return ENDPOINT + (ENDPOINT.indexOf("?") < 0 ? "?" : "&") + "v=" + Date.now(); }
+  function loadGiftsJsonp(cb){
     var name = "risalaCb" + (++jsonpN) + "_" + Date.now();
     var s = document.createElement("script");
     var finished = false;
@@ -707,10 +725,49 @@
     s.onerror = function(){ if (!finished) { finished = true; cleanup(); cb([]); } };
     s.src = ENDPOINT + "?callback=" + name + "&v=" + Date.now();
     document.body.appendChild(s);
-    setTimeout(function(){ if (!finished) { finished = true; cleanup(); cb([]); } }, 12000);
+    setTimeout(function(){ if (!finished) { finished = true; cleanup(); cb([]); } }, 10000);
+  }
+  function loadGifts(cb){
+    if (DEMO) { cb(DEMO_GIFTS); return; }
+    var settled = false;
+    var guard = setTimeout(function(){ if (settled) return; settled = true; loadGiftsJsonp(cb); }, 6000);
+    fetch(giftsUrl(), {cache:"no-store", credentials:"omit"})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (settled) return; settled = true; clearTimeout(guard); cb((d && d.gifts) || []); })
+      .catch(function(){ if (settled) return; settled = true; clearTimeout(guard); loadGiftsJsonp(cb); });
   }
 
-  loadGifts(renderWall);
+  loadGifts(function(list){ lastSig = signature(list); renderWall(list); });
+
+  // تحديث هادي: أي هدية جديدة تبان من غير ما الصفحة تتعمل لها ريلود
+  var lastSig = "", refreshTimer = null, REFRESH_MS = 35000;
+  function signature(list){
+    var out = "";
+    for (var i = 0; i < list.length; i++) out += (list[i].id || "") + ",";
+    return list.length + "|" + out;
+  }
+  function refreshWall(){
+    if (document.hidden) return;
+    loadGifts(function(list){
+      if (document.hidden) return;
+      var sig = signature(list);
+      if (sig === lastSig) return;
+      lastSig = sig;
+      renderWall(list);
+    });
+  }
+  function startRefresh(){
+    if (refreshTimer || DEMO) return;
+    refreshTimer = setInterval(refreshWall, REFRESH_MS);
+  }
+  function stopRefresh(){
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) stopRefresh();
+    else { refreshWall(); startRefresh(); }
+  });
+  startRefresh();
 
   var rt;
   window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(layout, 180); });
