@@ -292,7 +292,7 @@
       <input type="hidden" name="_template" value="table">
       <input type="hidden" name="_captcha" value="false">
 
-      <button class="btn" type="submit" id="submit">سيب الرسالة</button>
+      <button class="btn" type="submit" id="send">سيب الرسالة</button>
       <p class="error" id="error" role="alert" hidden></p>
       <noscript><p class="error">الصفحة محتاجة جافاسكريبت شغال عشان الرسالة تتبعت.</p></noscript>
       <p class="fine">
@@ -323,7 +323,7 @@
   var nameEl = document.getElementById("name");
   var msgEl = document.getElementById("message");
   var count = document.getElementById("count");
-  var btn = document.getElementById("submit");
+  var btn = document.getElementById("send");
   var errEl = document.getElementById("error");
   var done = document.getElementById("done");
   var doneName = document.getElementById("done-name");
@@ -356,7 +356,7 @@
     btn.textContent = "بيتبعت...";
 
     // الإرسال بيروح لـ FormSubmit في iframe مخفي، فالصفحة مش بتستنى رد.
-    form.submit();
+    HTMLFormElement.prototype.submit.call(form);
 
     doneName.textContent = name;
     form.hidden = true;
