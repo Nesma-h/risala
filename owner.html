@@ -168,15 +168,17 @@
 
   var COLORS = {
     terracotta:"#B0563A", ochre:"#C08A4E", sand:"#C9A87C", cream:"#EADFC8", olive:"#6C7A5D",
-    sage:"#93A47F", blue:"#7C93A6", navy:"#4F6478", plum:"#7A4A5C", rose:"#C08A8A"
+    sage:"#93A47F", blue:"#7C93A6", navy:"#4F6478", plum:"#7A4A5C", rose:"#C08A8A",
+    teal:"#6F9491", lavender:"#A69BB8", peach:"#D69879", butter:"#D5BC78", mint:"#9BB6A2", slate:"#7D8D97"
   };
-  var RIBBONS = {satin:"#F1E1C6", brass:"#C08A4E", olive:"#8A9772", plum:"#9C6A7A"};
-  var SHAPES = {cube:[0.90, 1.05], tall:[0.66, 1.70], flat:[1.10, 0.58]};
-  var L_SHAPE = {cube:"مكعب", tall:"طويل", flat:"مسطّح"};
-  var L_PAT = {plain:"سادة", stripes:"مخطط", checks:"كاروهات", dots:"منقّط", diag:"مايل"};
+  var RIBBONS = {satin:"#F1E1C6", brass:"#C08A4E", olive:"#8A9772", plum:"#9C6A7A", terracotta:"#B0563A", sage:"#93A47F", blue:"#7C93A6", lavender:"#A69BB8", rose:"#C08A8A"};
+  var SHAPES = {cube:[0.90, 1.05], square:[1.12, 0.88], rounded:[0.96, 1.00], tall:[0.66, 1.70], flat:[1.10, 0.58]};
+  var SVG_SEQ = 0;
+  var L_SHAPE = {cube:"مكعّب", square:"مربّع", rounded:"مدوّر", tall:"طويل", flat:"مسطّح"};
+  var L_PAT = {plain:"سادة", stripes:"مخطط", checks:"كاروهات", dots:"منقّط", diag:"مايل", hearts:"قلوب", stars:"نجوم", confetti:"قصاصات", waves:"موجات"};
   var L_COLOR = {terracotta:"تراكوتا", ochre:"عسلي", sand:"رملي", cream:"كريمي", olive:"زيتوني",
-                 sage:"مريمي", blue:"أزرق باهت", navy:"كحلي", plum:"برقوقي", rose:"وردي"};
-  var L_RIB = {satin:"ساتان", brass:"نحاسي", olive:"زيتوني", plum:"برقوقي"};
+                 sage:"مريمي", blue:"أزرق باهت", navy:"كحلي", plum:"برقوقي", rose:"وردي", teal:"تركواز هادي", lavender:"لافندر", peach:"خوخي", butter:"أصفر زبدي", mint:"نعناعي", slate:"رمادي مزرق"};
+  var L_RIB = {satin:"ساتان", brass:"نحاسي", olive:"زيتوني", plum:"برقوقي", terracotta:"تراكوتا", sage:"مريمي", blue:"أزرق باهت", lavender:"لافندر", rose:"وردي"};
 
   var gate = document.getElementById("gate");
   var gateForm = document.getElementById("gate-form");
@@ -232,6 +234,78 @@
     }
     return out;
   }
+  function facePoint(face, t, v){
+    var p0 = face[0], p1 = face[1], p3 = face[3];
+    return [p0[0] + (p1[0]-p0[0])*t + (p3[0]-p0[0])*v,
+            p0[1] + (p1[1]-p0[1])*t + (p3[1]-p0[1])*v];
+  }
+  function heartsOn(face, u, fill){
+    var spots = [[.27,.32],[.72,.31],[.5,.69]], out = "", scale = u*.008;
+    var d = "M0 6 C-2 4 -8 0 -8 -4 C-8 -10 0 -10 0 -4 C0 -10 8 -10 8 -4 C8 0 2 4 0 6 Z";
+    for (var i=0;i<spots.length;i++){
+      var p=facePoint(face,spots[i][0],spots[i][1]);
+      out += '<path d="'+d+'" transform="translate('+p[0].toFixed(1)+' '+p[1].toFixed(1)+') scale('+scale.toFixed(3)+')" fill="'+fill+'" opacity=".58"/>';
+    }
+    return out;
+  }
+  function starPath(cx,cy,r){
+    var out="";
+    for(var i=0;i<10;i++){
+      var a=-Math.PI/2+i*Math.PI/5, rr=i%2===0?r:r*.44;
+      var x=cx+Math.cos(a)*rr, y=cy+Math.sin(a)*rr;
+      out+=(i===0?"M":"L")+x.toFixed(1)+" "+y.toFixed(1)+" ";
+    }
+    return out+"Z";
+  }
+  function starsOn(face,u,fill){
+    var spots=[[.27,.31],[.72,.32],[.5,.7]], out="", r=u*.075;
+    for(var i=0;i<spots.length;i++){
+      var p=facePoint(face,spots[i][0],spots[i][1]);
+      out+='<path d="'+starPath(p[0],p[1],r)+'" fill="'+fill+'" opacity=".58"/>';
+    }
+    return out;
+  }
+  function confettiOn(face,u,fill){
+    var spots=[[.24,.3,0],[.69,.27,1],[.48,.5,2],[.76,.66,3],[.28,.74,4],[.56,.82,5]];
+    var out="", r=u*.045;
+    for(var i=0;i<spots.length;i++){
+      var p=facePoint(face,spots[i][0],spots[i][1]);
+      if(spots[i][2]%2===0) out+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+r.toFixed(2)+'" fill="'+fill+'" opacity=".58"/>';
+      else out+='<rect x="'+(p[0]-r).toFixed(1)+'" y="'+(p[1]-r*.55).toFixed(1)+'" width="'+(r*2).toFixed(2)+'" height="'+(r*1.1).toFixed(2)+'" rx=".4" transform="rotate(35 '+p[0].toFixed(1)+' '+p[1].toFixed(1)+')" fill="'+fill+'" opacity=".58"/>';
+    }
+    return out;
+  }
+  function wavesOn(face,u,stroke){
+    var p0=face[0], p1=face[1], p3=face[3], out="", rows=[.28,.56,.8], width=Math.max(.65,u*.035);
+    for(var i=0;i<rows.length;i++){
+      var a=lerp(p0,p3,rows[i]), b=lerp(p1,face[2],rows[i]);
+      var d="M"+a[0].toFixed(1)+" "+a[1].toFixed(1);
+      for(var j=0;j<3;j++){
+        var mid=lerp(a,b,(j+.5)/3), end=lerp(a,b,(j+1)/3);
+        var n=(p3[0]-p0[0])*.11*(j%2===0?1:-1), m=(p3[1]-p0[1])*.11*(j%2===0?1:-1);
+        d+=" Q"+(mid[0]+n).toFixed(1)+" "+(mid[1]+m).toFixed(1)+" "+end[0].toFixed(1)+" "+end[1].toFixed(1);
+      }
+      out+='<path d="'+d+'" fill="none" stroke="'+stroke+'" stroke-width="'+width.toFixed(2)+'" opacity=".42"/>';
+    }
+    return out;
+  }
+  function roundedPath(poly,r){
+    var starts=[],ends=[],n=poly.length;
+    function dist(a,b){var x=a[0]-b[0],y=a[1]-b[1];return Math.sqrt(x*x+y*y);}
+    for(var i=0;i<n;i++){
+      var p=poly[i],prev=poly[(i+n-1)%n],next=poly[(i+1)%n];
+      var d0=dist(p,prev),d1=dist(p,next),cut=Math.min(r,d0*.18,d1*.18);
+      starts[i]=[p[0]+(prev[0]-p[0])*cut/d0,p[1]+(prev[1]-p[1])*cut/d0];
+      ends[i]=[p[0]+(next[0]-p[0])*cut/d1,p[1]+(next[1]-p[1])*cut/d1];
+    }
+    var d="M"+starts[0][0].toFixed(1)+" "+starts[0][1].toFixed(1);
+    for(var j=0;j<n;j++){
+      var k=(j+1)%n;
+      d+=" Q"+poly[j][0].toFixed(1)+" "+poly[j][1].toFixed(1)+" "+ends[j][0].toFixed(1)+" "+ends[j][1].toFixed(1);
+      d+=" L"+starts[k][0].toFixed(1)+" "+starts[k][1].toFixed(1);
+    }
+    return d+" Z";
+  }
   function isoGift(shape, colorKey, patKey, ribbonKey, u){
     var col = COLORS[colorKey] || COLORS.terracotta;
     var rib = RIBBONS[ribbonKey] || RIBBONS.satin;
@@ -246,8 +320,15 @@
     var right = [B,C,[C[0],C[1]+h],[B[0],B[1]+h]];
     var cT = shade(col,1.18), cL = shade(col,0.95), cR = shade(col,0.74);
     var ink = shade(col,0.45);
+    var clipId = "giftRound" + (++SVG_SEQ);
+    var rounded = shape === "rounded";
     var s = '<svg width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" viewBox="0 0 ' + W.toFixed(1) + ' ' + H.toFixed(1) + '" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
+    if (rounded) {
+      var silhouette = [A,B,[B[0],B[1]+h],[C[0],C[1]+h],[D[0],D[1]+h],D];
+      s += '<defs><clipPath id="' + clipId + '"><path d="' + roundedPath(silhouette, Math.min(4,u*.18)) + '"/></clipPath></defs>';
+    }
     s += '<ellipse cx="' + cx + '" cy="' + (H-4) + '" rx="' + (hw*1.02).toFixed(1) + '" ry="' + (hw*0.26).toFixed(1) + '" fill="#211C17" opacity=".13"/>';
+    if (rounded) s += '<g clip-path="url(#' + clipId + ')">';
     s += '<polygon points="' + pts(left) + '" fill="' + cL + '"/>';
     s += '<polygon points="' + pts(right) + '" fill="' + cR + '"/>';
     s += '<polygon points="' + pts(top) + '" fill="' + cT + '"/>';
@@ -262,12 +343,21 @@
       pat += dotsOn(left, u*0.055, ink) + dotsOn(right, u*0.055, ink) + dotsOn(top, u*0.055, ink);
     } else if (patKey === "diag") {
       pat += bands(left,0,3,ink,1.2,.36) + bands(right,0,3,ink,1.2,.36) + bands(top,0,3,ink,1.2,.24);
+    } else if (patKey === "hearts") {
+      pat += heartsOn(left,u,ink) + heartsOn(right,u,ink) + heartsOn(top,u,ink);
+    } else if (patKey === "stars") {
+      pat += starsOn(left,u,ink) + starsOn(right,u,ink) + starsOn(top,u,ink);
+    } else if (patKey === "confetti") {
+      pat += confettiOn(left,u,ink) + confettiOn(right,u,ink) + confettiOn(top,u,ink);
+    } else if (patKey === "waves") {
+      pat += wavesOn(left,u,ink) + wavesOn(right,u,ink) + wavesOn(top,u,ink);
     }
     s += pat;
     var t1 = 0.40, t2 = 0.60;
     s += '<polygon points="' + pts([lerp(A,B,t1), lerp(A,B,t2), lerp(D,C,t2), lerp(D,C,t1)]) + '" fill="' + rib + '"/>';
     s += '<polygon points="' + pts([lerp(D,C,t1), lerp(D,C,t2), lerp(D,C,t2).map(function(v,i){return i? v+h : v;}), lerp(D,C,t1).map(function(v,i){return i? v+h : v;})]) + '" fill="' + rib + '"/>';
     s += '<polygon points="' + pts([lerp(B,C,t1), lerp(B,C,t2), lerp(B,C,t2).map(function(v,i){return i? v+h : v;}), lerp(B,C,t1).map(function(v,i){return i? v+h : v;})]) + '" fill="' + shade(rib,0.88) + '"/>';
+    if (rounded) s += '</g>';
     var bx = cx, by = topY + hv;
     s += '<path d="M' + bx + ' ' + by + ' c-8 -2 -13 -7 -10 -12 c4 -6 12 -1 10 12 Z" fill="' + rib + '" stroke="' + shade(rib,0.78) + '" stroke-width="1"/>';
     s += '<path d="M' + bx + ' ' + by + ' c8 -2 13 -7 10 -12 c-4 -6 -12 -1 -10 12 Z" fill="' + rib + '" stroke="' + shade(rib,0.78) + '" stroke-width="1"/>';
